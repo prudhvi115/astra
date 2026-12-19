@@ -3,7 +3,11 @@ from study_platform.wsgi import application
 
 def app(environ, start_response):
     path = environ.get('PATH_INFO', '')
-    if path.startswith('/api/index'):
+    if path.startswith('/api/index.py'):
+        environ['PATH_INFO'] = path[len('/api/index.py'):] or '/'
+        if not environ['PATH_INFO'].startswith('/'):
+            environ['PATH_INFO'] = '/' + environ['PATH_INFO']
+    elif path.startswith('/api/index'):
         environ['PATH_INFO'] = path[len('/api/index'):] or '/'
         if not environ['PATH_INFO'].startswith('/'):
             environ['PATH_INFO'] = '/' + environ['PATH_INFO']
