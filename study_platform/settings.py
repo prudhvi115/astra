@@ -30,12 +30,25 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = config('SECRET_KEY', default='django-insecure-vercel-development-only')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = config('DEBUG', default=False, cast=bool)
+DEBUG = False if os.getenv('VERCEL') else config('DEBUG', default=False, cast=bool)
 
-ALLOWED_HOSTS = config(
-    'ALLOWED_HOSTS',
-    default='.localhost,127.0.0.1,.vercel.app',
-).split(',')
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in config(
+        'ALLOWED_HOSTS',
+        default='.localhost,127.0.0.1,.vercel.app',
+    ).split(',')
+    if host.strip()
+]
+
+if os.getenv('VERCEL_URL'):
+    vercel_host = os.getenv('VERCEL_URL').strip()
+    if vercel_host and vercel_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(vercel_host)
+
+if os.getenv('VERCEL'):
+    CSRF_COOKIE_SECURE = True
+    SESSION_COOKIE_SECURE = True
 
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
