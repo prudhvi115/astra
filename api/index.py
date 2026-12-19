@@ -1,4 +1,7 @@
 from study_platform.wsgi import application
+from django.core.management import call_command
+
+call_command('migrate', interactive=False, verbosity=0)
 
 
 def app(environ, start_response):
