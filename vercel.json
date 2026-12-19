@@ -2,14 +2,14 @@
   "buildCommand": "python manage.py collectstatic --noinput",
   "builds": [
     {
-      "src": "api/index.py",
+      "src": "study_platform/wsgi.py",
       "use": "@vercel/python"
     }
   ],
   "routes": [
     {
       "src": "/(.*)",
-      "dest": "api/index.py"
+      "dest": "study_platform/wsgi.py"
     }
   ]
 }
