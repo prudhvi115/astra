@@ -3,5 +3,6 @@
 db.sqlite3
 media/
 static_root/
+staticfiles/
 __pycache__/
 *.py[cod]
