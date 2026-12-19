@@ -41,6 +41,9 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+if os.getenv('VERCEL'):
+    ALLOWED_HOSTS.append('*')
+
 if os.getenv('VERCEL_URL'):
     vercel_host = os.getenv('VERCEL_URL').strip()
     if vercel_host and vercel_host not in ALLOWED_HOSTS:

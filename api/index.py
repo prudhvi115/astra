@@ -7,4 +7,6 @@ def app(environ, start_response):
         environ['PATH_INFO'] = path[len('/api/index'):] or '/'
         if not environ['PATH_INFO'].startswith('/'):
             environ['PATH_INFO'] = '/' + environ['PATH_INFO']
+    if environ.get('SCRIPT_NAME') == '/api/index':
+        environ['SCRIPT_NAME'] = ''
     return application(environ, start_response)
