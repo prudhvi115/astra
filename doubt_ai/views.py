@@ -34,9 +34,11 @@ def ask_ai(request):
             user_message = data.get('message')
             print(f"Doubt AI: User asked: {user_message[:50]}...")
             
+            system_instruction = "You are a professional, helpful, and encouraging Academic Tutor. Provide clear, well-structured, and easy-to-understand explanations in perfect English."
+            
             payload = {
                 "contents": [{
-                    "parts": [{"text": user_message}]
+                    "parts": [{"text": f"Instruction: {system_instruction}\n\nStudent Question: {user_message}"}]
                 }]
             }
             

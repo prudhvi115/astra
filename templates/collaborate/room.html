@@ -1,86 +1,299 @@
 {% extends 'base.html' %}
 
+{% block extra_css %}
+<style>
+    .collaboration-grid {
+        display: grid;
+        grid-template-columns: 1fr 320px;
+        gap: 1.5rem;
+        height: 85vh;
+    }
+
+    .video-notification {
+        background: var(--accent-color);
+        color: white;
+        padding: 0.8rem;
+        border-radius: 12px;
+        margin-bottom: 1rem;
+        display: none;
+        animation: pulse 2s infinite;
+        text-align: center;
+        font-weight: bold;
+        box-shadow: 0 0 20px rgba(160, 160, 255, 0.4);
+    }
+
+    @keyframes pulse {
+        0% {
+            transform: scale(1);
+        }
+
+        50% {
+            transform: scale(1.01);
+            opacity: 0.9;
+        }
+
+        100% {
+            transform: scale(1);
+        }
+    }
+
+    .media-container {
+        position: relative;
+        background: #000;
+        border-radius: 15px;
+        overflow: hidden;
+        border: 2px solid rgba(255, 255, 255, 0.1);
+        transition: all 0.3s ease;
+    }
+
+    .media-container:hover {
+        border-color: var(--primary-color);
+    }
+
+    video {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: none;
+    }
+
+    #screen-area {
+        grid-column: span 2;
+        height: 400px;
+        display: none;
+        margin-bottom: 1.5rem;
+    }
+
+    .live-badge {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        background: #ff4444;
+        color: white;
+        padding: 4px 10px;
+        border-radius: 5px;
+        font-size: 0.7rem;
+        font-weight: bold;
+        z-index: 10;
+        display: none;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div style="display: flex; height: 80vh; gap: 1rem;">
+<div id="status-notification" class="video-notification">
+    🎥 <span id="starter-name"></span> is <span id="action-type"></span>! Join the session.
+</div>
+
+<div id="screen-area" class="media-container">
+    <div class="live-badge" id="screen-badge">LIVE SCREEN SHARE</div>
+    <video id="remote-screen" autoplay playsinline style="display: block;"></video>
+    <div id="screen-placeholder"
+        style="height: 100%; display: flex; align-items: center; justify-content: center; color: #555;">
+        Waiting for stream...
+    </div>
+</div>
+
+<div class="collaboration-grid">
     <!-- Chat Section -->
-    <div class="glass-panel" style="flex: 1; display: flex; flex-direction: column;">
-        <h3>Chat: {{ room.name }}</h3>
-        <div id="chat-messages"
-            style="flex: 1; overflow-y: auto; padding: 1rem; background: rgba(0,0,0,0.2); border-radius: 10px; margin-bottom: 1rem;">
-            <!-- Messages will be loaded here -->
+    <div class="glass-panel" style="display: flex; flex-direction: column; overflow: hidden;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h3 style="margin: 0;">{{ room.name }}</h3>
+            <span style="font-size: 0.8rem; color: #44ff44;">● Connected as {{ user.username }}</span>
         </div>
-        <div style="display: flex; gap: 0.5rem;">
-            <input type="text" id="message-input" placeholder="Type a message..." style="flex: 1; margin-bottom: 0;">
+
+        <div id="chat-messages"
+            style="flex: 1; overflow-y: auto; padding: 1rem; background: rgba(0,0,0,0.3); border-radius: 12px; margin-bottom: 1rem;">
+        </div>
+
+        <div
+            style="display: flex; gap: 0.5rem; background: rgba(255,255,255,0.05); padding: 0.5rem; border-radius: 12px;">
+            <input type="text" id="message-input" placeholder="Type a message..."
+                style="flex: 1; margin-bottom: 0; background: transparent; border: none; padding: 0.8rem;">
             <button id="send-btn" class="btn-primary">Send</button>
         </div>
     </div>
 
-    <!-- Video/Screen Share Placeholder -->
-    <div class="glass-panel" style="width: 300px; display: flex; flex-direction: column; gap: 1rem;">
-        <h3>Video Collaboration</h3>
-        <div
-            style="background: black; height: 200px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #555;">
-            Webcam Placeholder
-        </div>
-        <button class="btn-glow" onclick="alert('Starting video call (simulated)...')">Start Video</button>
-        <button class="btn-glow" onclick="alert('Sharing screen (simulated)...')">Share Screen</button>
+    <!-- Media Sidebar -->
+    <div class="glass-panel" style="display: flex; flex-direction: column; gap: 1rem;">
+        <h3>Media Hub</h3>
 
-        <h4>Online Members (Simulated)</h4>
-        <ul style="list-style: none; padding: 0;">
-            {% for member in group.members.all %}
-            <li style="padding: 0.5rem; border-bottom: 1px solid rgba(255,255,255,0.1);">{{ member.username }}</li>
-            {% endfor %}
-        </ul>
+        <div class="media-container" style="height: 180px;">
+            <div class="live-badge" id="video-badge">LIVE VIDEO</div>
+            <video id="remote-video" autoplay playsinline style="display: block;"></video>
+            <video id="local-video" autoplay playsinline muted style="display: block;"></video>
+            <div id="video-placeholder"
+                style="height: 100%; display: flex; align-items: center; justify-content: center; color: #555; text-align: center;">
+                Camera Offline
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 0.5rem;">
+            <button id="video-toggle-btn" class="btn-glow" style="flex: 1;">Start Video</button>
+            <button id="audio-toggle-btn" class="btn-primary" disabled>🎤</button>
+        </div>
+
+        <button id="screen-toggle-btn" class="btn-glow">Share My Screen</button>
+
+        <div style="margin-top: auto;">
+            <h4>Active Members</h4>
+            <ul id="member-list" style="list-style: none; padding: 0;">
+                {% for member in group.members.all %}
+                <li style="padding: 0.5rem 0; border-bottom: 1px solid rgba(255,255,255,0.05);">{{ member.username }}
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
     </div>
 </div>
 
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 <script>
-    const roomId = {{ room.id }};
+    const roomId = parseInt("{{ room.id }}");
+    const myUsername = "{{ user.username }}";
     const chatContainer = document.getElementById('chat-messages');
     const msgInput = document.getElementById('message-input');
     const sendBtn = document.getElementById('send-btn');
+    const videoBtn = document.getElementById('video-toggle-btn');
+    const screenBtn = document.getElementById('screen-toggle-btn');
+    const audioBtn = document.getElementById('audio-toggle-btn');
+    const statusNotif = document.getElementById('status-notification');
+
+    // Video elements
+    const localVideo = document.getElementById('local-video');
+    const remoteVideo = document.getElementById('remote-video');
+    const remoteScreen = document.getElementById('remote-screen');
+    const screenArea = document.getElementById('screen-area');
+
     let lastId = 0;
+    let localStream = null;
+    let screenStream = null;
+    let isMicMuted = false;
 
-    function fetchMessages() {
-        const url = "{% url 'get_messages' 0 %}".replace('0', roomId);
-        fetch(url + `?last_id=${lastId}`)
-            .then(response => response.json())
-            .then(data => {
-                if (data.messages && data.messages.length > 0) {
-                    data.messages.forEach(msg => {
-                        const div = document.createElement('div');
-                        div.style.marginBottom = '0.5rem';
-                        div.innerHTML = `<strong>${msg.sender}</strong> <span style="font-size: 0.8em; color: gray;">${msg.timestamp}</span><br>${msg.content}`;
-                        chatContainer.appendChild(div);
-                        lastId = msg.id;
-                    });
-                    chatContainer.scrollTop = chatContainer.scrollHeight;
-                }
-            });
-    }
+    // Initialize PeerJS with username as ID
+    const peer = new Peer(myUsername + '_' + roomId);
 
-    sendBtn.addEventListener('click', () => {
-        const content = msgInput.value.trim();
-        if (!content) return;
+    peer.on('open', (id) => {
+        console.log('My Peer ID is: ' + id);
+    });
 
-        const url = "{% url 'send_message' 0 %}".replace('0', roomId);
-        fetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': '{{ csrf_token }}'
-            },
-            body: JSON.stringify({ content: content })
-        }).then(res => {
-            if (res.ok) {
-                msgInput.value = '';
-                fetchMessages(); // Refresh immediately
+    // Handle incoming calls (Video/Screen)
+    peer.on('call', (call) => {
+        call.answer(); // Answer without sending stream initially
+        call.on('stream', (stream) => {
+            if (stream.getAudioTracks().length > 0 && stream.getVideoTracks().length > 0) {
+                // Likely Video Call
+                remoteVideo.srcObject = stream;
+                remoteVideo.style.display = 'block';
+                document.getElementById('video-placeholder').style.display = 'none';
+                document.getElementById('video-badge').style.display = 'block';
+            } else {
+                // Likely Screen Share
+                remoteScreen.srcObject = stream;
+                screenArea.style.display = 'block';
+                document.getElementById('screen-placeholder').style.display = 'none';
+                document.getElementById('screen-badge').style.display = 'block';
             }
         });
     });
 
-    // Poll every 3 seconds
+    async function toggleMedia(type) {
+        if (type === 'video') {
+            if (!localStream) {
+                localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                localVideo.srcObject = localStream;
+                localVideo.style.display = 'block';
+                document.getElementById('video-placeholder').style.display = 'none';
+                videoBtn.innerText = "Stop Video";
+                audioBtn.disabled = false;
+
+                // Alert server
+                fetch("{% url 'toggle_video' 0 %}".replace('0', roomId), { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token }}' } });
+            } else {
+                localStream.getTracks().forEach(t => t.stop());
+                localStream = null;
+                localVideo.srcObject = null;
+                localVideo.style.display = 'none';
+                document.getElementById('video-placeholder').style.display = 'flex';
+                videoBtn.innerText = "Start Video";
+                audioBtn.disabled = true;
+                fetch("{% url 'toggle_video' 0 %}".replace('0', roomId), { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token }}' } });
+            }
+        } else if (type === 'screen') {
+            if (!screenStream) {
+                screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+                screenBtn.innerText = "Stop Sharing";
+                screenArea.style.display = 'block';
+                document.getElementById('screen-placeholder').style.display = 'none';
+                fetch("{% url 'toggle_screen' 0 %}".replace('0', roomId), { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token }}' } });
+
+                screenStream.getVideoTracks()[0].onended = () => toggleMedia('screen');
+            } else {
+                screenStream.getTracks().forEach(t => t.stop());
+                screenStream = null;
+                screenArea.style.display = 'none';
+                screenBtn.innerText = "Share My Screen";
+                fetch("{% url 'toggle_screen' 0 %}".replace('0', roomId), { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token }}' } });
+            }
+        }
+    }
+
+    function fetchMessages() {
+        fetch("{% url 'get_messages' 0 %}".replace('0', roomId) + `?last_id=${lastId}`)
+            .then(res => res.json())
+            .then(data => {
+                // Notifications
+                if (data.screen_active) {
+                    statusNotif.style.display = "block";
+                    document.getElementById('starter-name').innerText = data.screen_shared_by;
+                    document.getElementById('action-type').innerText = "sharing their screen";
+
+                    // Automatically call for their stream if we aren't sharing
+                    if (data.screen_shared_by !== myUsername && !remoteScreen.srcObject) {
+                        const call = peer.call(data.screen_shared_by + '_' + roomId, new MediaStream());
+                        call.on('stream', stream => {
+                            remoteScreen.srcObject = stream;
+                            screenArea.style.display = 'block';
+                            document.getElementById('screen-placeholder').style.display = 'none';
+                            document.getElementById('screen-badge').style.display = 'block';
+                        });
+                    }
+                } else if (data.video_active) {
+                    statusNotif.style.display = "block";
+                    document.getElementById('starter-name').innerText = data.video_started_by;
+                    document.getElementById('action-type').innerText = "on a video call";
+                } else {
+                    statusNotif.style.display = "none";
+                }
+
+                // Append Messages
+                data.messages.forEach(msg => {
+                    const div = document.createElement('div');
+                    div.style.marginBottom = '1rem';
+                    div.style.padding = '0.8rem';
+                    div.style.background = 'rgba(255,255,255,0.05)';
+                    div.style.borderRadius = '10px';
+                    div.innerHTML = `<strong>${msg.sender}</strong> <small style="opacity:0.5">${msg.timestamp}</small><br>${msg.content}`;
+                    chatContainer.appendChild(div);
+                    lastId = msg.id;
+                });
+                if (data.messages.length > 0) chatContainer.scrollTop = chatContainer.scrollHeight;
+            });
+    }
+
+    videoBtn.addEventListener('click', () => toggleMedia('video'));
+    screenBtn.addEventListener('click', () => toggleMedia('screen'));
+
+    sendBtn.addEventListener('click', () => {
+        const content = msgInput.value.trim();
+        if (!content) return;
+        fetch("{% url 'send_message' 0 %}".replace('0', roomId), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+            body: JSON.stringify({ content: content })
+        }).then(() => { msgInput.value = ''; fetchMessages(); });
+    });
+
     setInterval(fetchMessages, 3000);
-    fetchMessages(); // Initial load
 </script>
 {% endblock %}
